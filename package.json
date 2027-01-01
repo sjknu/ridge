@@ -4,7 +4,7 @@
   "private": true,
   "description": "A terminal AI coding agent specialised for R, with a live R session",
   "author": "Sven Jesper Knudsen",
-  "license": "GPL-3.0-or-later",
+  "license": "MIT",
   "type": "module",
   "bin": {
     "ridge": "bin/ridge.mjs"

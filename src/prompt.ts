@@ -13,6 +13,8 @@ export interface PromptFacts {
   /** Why R is not available, when it could not be started. */
   rProblem?: string;
   projectInstructions?: { file: string; text: string };
+  /** The session shows the script pane, and the model has the tools to read and change it. */
+  scriptPane?: boolean;
 }
 
 /** Reads the project's own instructions for agents, if it has any. */
@@ -82,6 +84,24 @@ Your replies are shown in a terminal as plain text, so write short paragraphs an
 ${rSection}
 - Session started: ${new Date().toISOString().slice(0, 10)}`,
   ];
+
+  if (facts.scriptPane) {
+    sections.splice(
+      3,
+      0,
+      `# The script pane
+
+The user's terminal shows an R script editor, the script pane, above this conversation. It is where the work you do together becomes code they keep: the conversation is for working things out, the script is the result. They edit it themselves, run it line by line in the shared session, and you are told what they ran. Notes in square brackets at the start of their messages show you the script when it has changed (including changes they have not saved) and the lines they have selected; a message that comes with a selection is about those lines. read_script returns the current state at any time.
+
+You change the script with edit_script and write_script. These change the text in the editor, not the file: the user sees the lines you wrote marked, can undo each change, and saves when they are satisfied. Do not use edit_file or write_file on the file that is open in the pane, and do not save it for them.
+
+When the user asks for something they will keep or run again (an analysis step, a model, a plot, a function, a data-cleaning step), put the code in the script, not only in your reply. Work it out in the session first with run_r, then write the version you saw work. What you run just to look around (str(), head(), a quick check) stays out of the script, and a question about R gets an answer, not an edit. If it is unclear whether they want code in the script or only an explanation, answer in the conversation and offer to add it.
+
+Write into the script as a careful co-author would. Follow the style already there. Put a new step where it belongs in the order of the work, library() calls with the others at the top, and do not repeat what the script already does. Leave lines you were not asked about as they are. The script should run from top to bottom in a new session, so it must create every object it uses; code that relies on something that exists only in the session now is not finished. Use short comments where they help a reader see what a step is for.
+
+After changing the script, say in a sentence or two what you added or changed and at which lines. Do not paste the same code into your reply: the user can see it in the pane.`,
+    );
+  }
 
   if (facts.projectInstructions) {
     sections.push(

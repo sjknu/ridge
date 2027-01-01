@@ -2,6 +2,7 @@ import type { Interface } from "node:readline";
 import { styleText } from "node:util";
 import type { AgentEvents } from "./agent.ts";
 import type { ApprovalAnswer } from "./approval.ts";
+import type { AskTarget } from "./editor.ts";
 import type { Assessment, Tool, ToolOutput } from "./tools/types.ts";
 
 type Style = Parameters<typeof styleText>[0];
@@ -9,8 +10,25 @@ type Style = Parameters<typeof styleText>[0];
 const DETAIL_LINES = 14;
 const RESULT_LINES = 10;
 
+/**
+ * What the session does next: a line the user typed, code they sent from the script pane to R (Ctrl+R), or a part of
+ * the script they sent to the model (Ctrl+G).
+ */
+export type Input = { kind: "line"; text: string } | { kind: "script"; code: string } | { kind: "ask"; target: AskTarget };
+
+/** Where the interactive session gets its input: the plain line prompt, or the full-screen layout. */
+export interface InputSource {
+  /** The next line or script run for the session loop. */
+  next(prompt: string): Promise<Input | null>;
+  /** A typed line answering a question (an approval, a continued line). Null when input has ended. */
+  ask(prompt: string): Promise<string | null>;
+  /** Drops lines typed ahead, so they cannot answer a question the user has not seen yet. */
+  discardTypeAhead(): void;
+  close(): void;
+}
+
 /** Reads whole lines from the terminal (or a pipe), one question at a time. */
-export class LineReader {
+export class LineReader implements InputSource {
   #rl: Interface;
   #queue: string[] = [];
   #waiter: ((line: string | null) => void) | undefined;
@@ -32,8 +50,9 @@ export class LineReader {
     });
   }
 
-  get waiting(): boolean {
-    return this.#waiter !== undefined;
+  async next(prompt: string): Promise<Input | null> {
+    const line = await this.ask(prompt);
+    return line === null ? null : { kind: "line", text: line };
   }
 
   /** Resolves with the next line, or null when input has ended. */
@@ -79,14 +98,14 @@ export interface TerminalOptions {
   /** Where progress, tool activity and prompts go. In print mode this is stderr, so stdout holds only the answer. */
   chrome: NodeJS.WriteStream;
   /** Absent when nobody can be asked (input is not a terminal). */
-  reader?: LineReader;
+  reader?: InputSource;
 }
 
 /** Renders the agent's activity in the terminal and asks the user for approvals. */
 export class Terminal implements AgentEvents {
   #out: NodeJS.WriteStream;
   #chrome: NodeJS.WriteStream;
-  #reader: LineReader | undefined;
+  #reader: InputSource | undefined;
   #midLine = false;
   #thinkingShown = false;
 

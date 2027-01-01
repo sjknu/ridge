@@ -13,6 +13,11 @@ it remembers.
 
 - **Live R session.** Objects, loaded packages and options persist between the model's calls. You share the session:
   type `!ls()` or any other R code at the prompt and the model is told what you ran and what it printed.
+- **A script pane.** The terminal shows an R script above the conversation. Ctrl+R runs it line by line in the shared
+  session, as in R's own script editor, and the model sees what you ran.
+- **From conversation to script.** The model sees the script as you see it, unsaved changes, cursor and selection
+  included, and writes code it has run into it, so what you work out together ends up as a script that runs. Its
+  lines are marked in the margin and Ctrl+Z takes them back.
 - **Installed-version help.** The model reads help pages rendered from your library, so arguments and defaults match
   your versions.
 - **Plots as images.** Plots drawn in the session are sent to the model, so it can check its own figures.
@@ -58,7 +63,46 @@ ridge "why does test-clean.R fail?"     # one task, then exit; the answer goes t
 git diff | ridge -p "review this diff"  # the task can come from stdin
 ```
 
-In a session:
+In a session the terminal is split in three: the **script pane** at the top, the conversation and R output in the
+middle, and the `R>` command line at the bottom.
+
+| Input | Effect |
+|---|---|
+| Ctrl+R | run the script's current line in the R session and move to the next line with code. A line that starts an unfinished expression (`function(x) {`, a trailing `\|>` or `+`, an open bracket) takes the lines that complete it. With text selected, runs the selection. Works from either pane |
+| Ctrl+G | ask the model about the script where the cursor is. On a comment (`# boxplot of mpg by cyl`), it writes the code the comment asks for beneath it. On code, or on selected lines, it runs it and fixes what is wrong. Works from either pane |
+| F6, Ctrl+Up, Ctrl+Down | switch between the script and the command line |
+| Ctrl+S, `/save [file]` | save the script |
+| `/open <file>` | open an R script in the pane (a new one if the file does not exist); `--script <file>` does this at start |
+| `/keep`, `/keep all` | put the code of the model's last reply into the script, below the cursor's line: the code blocks it showed, or else the last code it ran. `all` takes everything it ran successfully in that reply. No request is sent to the model |
+| `/script [what]` | have the model turn the conversation into a script that runs from top to bottom: the steps that worked, in order, without the dead ends. `what` narrows it, as in `/script only the model comparison` |
+| PgUp, PgDn | scroll the output (from the command line) |
+
+In the script: Shift+arrows select, Ctrl+A selects all, Ctrl+Z and Ctrl+Y undo and redo, Ctrl+X cuts (the line,
+when nothing is selected), Ctrl+C copies a selection, Tab and Shift+Tab indent. Copied text also goes to the system
+clipboard in terminals that accept it (OSC 52, as Windows Terminal does). `--plain` keeps the single line prompt
+without the script pane, and so does a terminal smaller than 50 by 16.
+
+#### Working on the script with the model
+
+The conversation is where things are worked out; the script is what you keep. The two are connected in both
+directions:
+
+- **The model sees the pane.** With each message it is shown the script if it has changed since it last saw it,
+  unsaved changes included. Select lines (Shift+arrows), go to the command line and type `make this a function` or
+  `why is this slow?`: the message is about the selection, and the status line says so while lines are selected.
+- **The model writes into the pane.** When you ask for something you will keep, it tries the code in the session
+  and then puts it in the script, in the place it belongs. It changes the text in the editor, not the file: a green
+  bar in the margin marks its lines, the cursor moves to the first of them so Ctrl+R steps through what it wrote,
+  each change is one Ctrl+Z, and nothing is saved until you press Ctrl+S. While you are typing in the script, its
+  changes leave your cursor where it is.
+- **Ctrl+G asks from the script**, without a trip to the command line: write a comment saying what you want and
+  press Ctrl+G on it, or press it on a line that fails to have it fixed.
+- **`/keep` and `/script` move code the other way.** After an answer with code in it, `/keep` drops that code into
+  the script at once. After a longer exploration, `/script` asks the model to write up what worked.
+
+If the script's file changes on disk (another editor, or a tool), the pane reloads it, unless you have unsaved
+changes.
+
 
 | Input | Effect |
 |---|---|
@@ -67,6 +111,8 @@ In a session:
 | `/clear` | start a new conversation (the R session keeps its objects) |
 | `/restart` | restart the R session |
 | `/plots` | open the viewer in your browser |
+| `/open <file>`, `/save [file]` | open or save the script in the script pane |
+| `/keep [all]`, `/script [what]` | take the code of the last reply, or the whole conversation, into the script |
 | `/approval ask\|auto\|full`, `/model <name>`, `/effort <level>` | change a setting |
 | `/exit`, Ctrl+D | leave |
 | Ctrl+C | stop the current reply |
@@ -95,7 +141,7 @@ out to hide what it does is not caught. Use `ask` mode, or a disposable environm
 ### Options
 
 `ridge --help` lists them all: `--model`, `--provider`, `--effort`, `--approval`, `--r`, `--vanilla`, `--cwd`,
-`--timeout`, `--max-tokens`, `--thinking`, `--no-viewer`. Each can also be set as an environment variable (`RIDGE_MODEL`,
+`--timeout`, `--max-tokens`, `--thinking`, `--no-viewer`, `--script`, `--plain`. Each can also be set as an environment variable (`RIDGE_MODEL`,
 `RIDGE_APPROVAL`, and so on).
 
 ## Known limits
@@ -125,10 +171,15 @@ src/provider.ts     Claude API and Foundry clients, error messages
 src/prompt.ts       system prompt
 src/approval.ts     approval policy
 src/ui.ts           terminal output and prompts
+src/screen.ts       the full-screen layout: script pane, output, command line
+src/editor.ts       the script pane's text, selection, undo and line-by-line running
+src/pane.ts         what the model is told about the script, and the requests of Ctrl+G and /script
+src/trail.ts        the code of the model's last reply, for /keep
+src/rsyntax.ts      where R statements end, and colouring
 src/banner.ts       the start screen's R logo
 src/viewer.ts       the plot, table and widget viewer page
 src/r/              locating R, the session process, the base-R sidecar, risk classification
-src/tools/          run_r, r_help, r_restart, file tools, shell
+src/tools/          run_r, r_help, r_restart, file tools, shell, and the script pane's read_script, edit_script, write_script
 docs/research/      notes from probing the development machine
 ```
 
@@ -137,5 +188,5 @@ The tests need no credentials and send nothing to a model provider.
 ## Author and licence
 
 ridge is written by Sven Jesper Knudsen, Recovering Statistician.
-Copyright (c) 2026-2027 Sven Jesper Knudsen. Licensed under the GNU General Public License,
-version 3 or later, the same family of licences as R itself; see [LICENSE](LICENSE).
+Copyright (c) 2026-2027 Sven Jesper Knudsen. Licensed under the MIT licence, the permissive
+licence most commonly used for R packages, and compatible with R's GPL; see [LICENSE](LICENSE).
