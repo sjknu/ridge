@@ -136,5 +136,6 @@ The tests need no credentials and send nothing to a model provider.
 
 ## Author and licence
 
-ridge is written and owned by Sven Jesper Knudsen, Recovering Statistician.
-Copyright (c) 2026-2027 Sven Jesper Knudsen. All rights reserved; see [LICENSE](LICENSE).
+ridge is written by Sven Jesper Knudsen, Recovering Statistician.
+Copyright (c) 2026-2027 Sven Jesper Knudsen. Licensed under the GNU General Public License,
+version 3 or later, the same family of licences as R itself; see [LICENSE](LICENSE).
