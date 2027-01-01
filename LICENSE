@@ -1,0 +1,6 @@
+Copyright (c) 2026-2027 Sven Jesper Knudsen. All rights reserved.
+
+ridge and its source code are the property of Sven Jesper Knudsen. No permission is granted to use, copy,
+modify or distribute this software, in whole or in part, without the prior written consent of the author.
+
+Third-party packages that ridge depends on (listed in package.json) remain under their own licences.

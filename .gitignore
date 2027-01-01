@@ -1,0 +1,7 @@
+node_modules/
+.refs/
+.scratch/
+*.log
+Rplots.pdf
+.Rhistory
+.RData
